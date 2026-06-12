@@ -241,20 +241,6 @@
     }
     .result-inner.ok .result-label  { color: var(--accent); opacity: .8; }
     .result-inner.err .result-label { color: var(--err);    opacity: .8; }
-    .result-code {
-      font-family: var(--mono);
-      font-size: 32px;
-      font-weight: 700;
-      letter-spacing: .18em;
-      color: var(--accent);
-      line-height: 1.2;
-    }
-    .result-meta {
-      margin-top: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
-    }
     .result-err-msg {
       font-family: var(--mono);
       font-size: 13px;
@@ -549,8 +535,6 @@
   <div id="result">
     <div class="result-inner" id="resultInner">
       <div class="result-label" id="resultLabel"></div>
-      <div class="result-code" id="resultCode"></div>
-      <div class="result-meta" id="resultMeta"></div>
       <div class="result-err-msg" id="resultErrMsg"></div>
     </div>
   </div>
@@ -574,8 +558,6 @@
   const result      = document.getElementById('result');
   const resultInner = document.getElementById('resultInner');
   const resultLabel = document.getElementById('resultLabel');
-  const resultCode  = document.getElementById('resultCode');
-  const resultMeta  = document.getElementById('resultMeta');
   const resultErrMsg= document.getElementById('resultErrMsg');
 
   // ── Persist API key ─────────────────────────────
@@ -731,7 +713,12 @@
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      showResult('ok', data);
+      // fill appId into Get Code + Snippet, then fetch live code
+      getAppIdInput.value = appId;
+      snipAppId.value = appId;
+      renderSnippet();
+      await fetchCode();
+      document.getElementById('codeDisplay').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) {
       showResult('err', err.message);
     } finally {
@@ -746,16 +733,8 @@
     resultCode.textContent = '';
     resultMeta.textContent = '';
     resultErrMsg.textContent = '';
-
-    if (type === 'ok') {
-      resultLabel.textContent = data.appId;
-      resultCode.textContent = data.code;
-      resultMeta.textContent = `created at ${data.createdAt}`;
-    } else {
-      resultLabel.textContent = 'error';
-      resultErrMsg.textContent = typeof data === 'string' ? data : JSON.stringify(data);
-    }
-
+    resultLabel.textContent = 'error';
+    resultErrMsg.textContent = typeof data === 'string' ? data : JSON.stringify(data);
     result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
