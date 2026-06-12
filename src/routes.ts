@@ -1,6 +1,5 @@
 import { Router, Request, Response } from 'express';
 import { loadConfig, saveAppToConfig } from './config';
-import { upsertApp, getApp } from './db';
 import { generateTotp, totpTimeRemaining } from './totp';
 
 export const router = Router();
@@ -15,31 +14,20 @@ function authMiddleware(req: Request, res: Response): boolean {
   return true;
 }
 
-function resolveSecret(appId: string): string | null {
-  // DB takes precedence over config (POST-created apps)
-  const dbRecord = getApp(appId);
-  if (dbRecord) return dbRecord.secret;
-
-  const config = loadConfig();
-  const app = config.apps[appId];
-  if (app) return app.secret;
-
-  return null;
-}
-
 // GET /access/:appId — return current TOTP code
 router.get('/access/:appId', (req, res) => {
   if (!authMiddleware(req, res)) return;
 
   const { appId } = req.params;
-  const secret = resolveSecret(appId);
+  const config = loadConfig();
+  const app = config.apps[appId];
 
-  if (!secret) {
+  if (!app) {
     res.status(404).json({ error: `App "${appId}" not found` });
     return;
   }
 
-  const code = generateTotp(secret);
+  const code = generateTotp(app.secret);
   const remaining = totpTimeRemaining();
   res.json({ appId, code, expiresIn: remaining });
 });
@@ -57,16 +45,8 @@ router.post('/access/:appId', (req, res) => {
   }
 
   const descValue = desc || appId;
-
-  // Write to DB and also sync to config.yml
-  const record = upsertApp(appId, secret, descValue);
   saveAppToConfig(appId, { secret, desc: descValue });
 
   const code = generateTotp(secret);
-  res.status(201).json({
-    appId: record.id,
-    desc: record.desc,
-    code,
-    createdAt: record.created_at,
-  });
+  res.status(201).json({ appId, desc: descValue, code });
 });

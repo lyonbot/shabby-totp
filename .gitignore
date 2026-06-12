@@ -1,8 +1,5 @@
 node_modules/
 ecosystem.config.js
-data.db
-data.db-shm
-data.db-wal
 config.yml
 logs/
 *.sock

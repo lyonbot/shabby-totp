@@ -2,7 +2,6 @@ import express from 'express';
 import fs from 'fs';
 import { router } from './routes';
 import { loadConfig } from './config';
-import { getDb } from './db';
 import { logger } from './logger';
 
 const app = express();
@@ -23,8 +22,6 @@ app.use(router);
 
 try {
   const config = loadConfig();
-  getDb(); // initialize DB
-
   const listen = config.listen ?? {};
 
   if (listen.sockfile) {
