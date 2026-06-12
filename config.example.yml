@@ -5,5 +5,5 @@ listen:
   # sockfile: "/tmp/shabby-totp.sock"
 apps:
   demo:
-    secret: "JBSWY3DPEHPK3PXP"
+    secret: "JBSWY3DPEHPK3PXP2JBSWY3DPEHPK3PXP"
     desc: "Demo app (Google Authenticator test key)"

@@ -1,7 +1,7 @@
-import { totp } from 'otplib';
+import { generateSync } from 'otplib';
 
 export function generateTotp(secret: string): string {
-  return totp.generate(secret);
+  return generateSync({ secret });
 }
 
 export function totpTimeRemaining(): number {
