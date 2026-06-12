@@ -1,0 +1,9 @@
+apiKey: "change-me-please"
+listen:
+  port: 3000
+  host: "127.0.0.1"
+  # sockfile: "/tmp/shabby-totp.sock"
+apps:
+  demo:
+    secret: "JBSWY3DPEHPK3PXP"
+    desc: "Demo app (Google Authenticator test key)"
