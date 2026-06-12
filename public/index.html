@@ -275,6 +275,88 @@
     }
     .qr-zone.active { animation: pulse-border 1s ease-in-out infinite; }
 
+    /* ── Get code section ─────────────────────────── */
+    .get-section h2 {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      font-weight: 400;
+    }
+    .get-row {
+      display: flex;
+      gap: 8px;
+    }
+    .get-row input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 9px 12px;
+      border-radius: 7px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .get-row input:focus { border-color: var(--border-hi); }
+    .get-row .btn { margin-top: 0; width: auto; padding: 9px 18px; flex-shrink: 0; }
+    .code-display {
+      margin-top: 14px;
+      padding: 16px 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      display: none;
+      align-items: center;
+      gap: 16px;
+    }
+    .code-display.show { display: flex; }
+    .code-display.ok { border-color: var(--accent); background: var(--accent-dim); }
+    .code-display.err { border-color: var(--err); background: var(--err-dim); }
+    .code-digits {
+      font-family: var(--mono);
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: .18em;
+      color: var(--accent);
+      flex: 1;
+    }
+    .code-display.err .code-digits { font-size: 13px; color: var(--err); letter-spacing: 0; font-weight: 400; }
+    .code-timer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .timer-ring {
+      position: relative;
+      width: 36px;
+      height: 36px;
+    }
+    .timer-ring svg { transform: rotate(-90deg); }
+    .timer-ring circle {
+      fill: none;
+      stroke-width: 3;
+    }
+    .timer-track { stroke: var(--border); }
+    .timer-fill  { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .9s linear, stroke .3s; }
+    .timer-fill.urgent { stroke: var(--err); }
+    .timer-num {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+    .timer-num.urgent { color: var(--err); }
+
     /* ── Snippet section ──────────────────────────── */
     .snippet-section h2 {
       font-family: var(--mono);
@@ -417,6 +499,30 @@
     </div>
     <button class="btn" type="submit" id="submitBtn">→ Create App</button>
   </form>
+
+  <hr class="divider">
+
+  <!-- Get code -->
+  <div class="get-section">
+    <h2>Get Code</h2>
+    <div class="get-row">
+      <input id="getAppId" type="text" placeholder="app-id" spellcheck="false">
+      <button class="btn" id="getBtn" type="button">→ Get</button>
+    </div>
+    <div class="code-display" id="codeDisplay">
+      <div class="code-digits" id="codeDigits"></div>
+      <div class="code-timer">
+        <div class="timer-ring">
+          <svg width="36" height="36" viewBox="0 0 36 36">
+            <circle class="timer-track" cx="18" cy="18" r="15"/>
+            <circle class="timer-fill" id="timerFill" cx="18" cy="18" r="15"
+              stroke-dasharray="94.25" stroke-dashoffset="0"/>
+          </svg>
+          <div class="timer-num" id="timerNum"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <hr class="divider">
 
@@ -653,6 +759,85 @@
   function hideResult() {
     result.classList.remove('show');
   }
+
+  // ── Get code + live countdown ───────────────────
+  const getAppIdInput = document.getElementById('getAppId');
+  const getBtn        = document.getElementById('getBtn');
+  const codeDisplay   = document.getElementById('codeDisplay');
+  const codeDigits    = document.getElementById('codeDigits');
+  const timerFill     = document.getElementById('timerFill');
+  const timerNum      = document.getElementById('timerNum');
+  const CIRCUMFERENCE = 94.25; // 2π×15
+
+  let getTimer = null;
+
+  async function fetchCode() {
+    const appId  = getAppIdInput.value.trim();
+    const apiKey = apiKeyInput.value.trim();
+    if (!appId || !apiKey) return;
+
+    clearInterval(getTimer);
+    getBtn.disabled = true;
+    getBtn.textContent = '…';
+
+    try {
+      const res  = await fetch(`/access/${encodeURIComponent(appId)}`, {
+        headers: { 'x-api-key': apiKey },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+      showCode(data.code, data.expiresIn);
+      // auto-refresh when the period rolls over
+      getTimer = setInterval(fetchCode, data.expiresIn * 1000);
+    } catch (err) {
+      showCodeErr(err.message);
+    } finally {
+      getBtn.disabled = false;
+      getBtn.textContent = '→ Get';
+    }
+  }
+
+  function showCode(code, expiresIn) {
+    codeDisplay.className = 'code-display show ok';
+    codeDigits.textContent = code;
+    startCountdown(expiresIn);
+    // also sync snippet appId
+    if (!snipAppId.value) { snipAppId.value = getAppIdInput.value.trim(); renderSnippet(); }
+  }
+
+  function showCodeErr(msg) {
+    clearInterval(getTimer);
+    codeDisplay.className = 'code-display show err';
+    codeDigits.textContent = msg;
+    timerNum.textContent = '';
+    timerFill.style.strokeDashoffset = CIRCUMFERENCE;
+  }
+
+  let countdownTimer = null;
+  function startCountdown(seconds) {
+    clearInterval(countdownTimer);
+    let remaining = seconds;
+    updateRing(remaining);
+    countdownTimer = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) { clearInterval(countdownTimer); return; }
+      updateRing(remaining);
+    }, 1000);
+  }
+
+  function updateRing(remaining) {
+    const fraction = remaining / 30;
+    const offset   = CIRCUMFERENCE * (1 - fraction);
+    const urgent   = remaining <= 5;
+    timerFill.style.strokeDashoffset = offset;
+    timerFill.classList.toggle('urgent', urgent);
+    timerNum.className  = 'timer-num' + (urgent ? ' urgent' : '');
+    timerNum.textContent = remaining;
+  }
+
+  getBtn.addEventListener('click', fetchCode);
+  getAppIdInput.addEventListener('keydown', e => { if (e.key === 'Enter') fetchCode(); });
 
   // ── Code snippet generator ──────────────────────
   const snipAppId    = document.getElementById('snipAppId');
