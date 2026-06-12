@@ -1,6 +1,5 @@
 node_modules/
 ecosystem.config.js
-dist/
 data.db
 data.db-shm
 data.db-wal
