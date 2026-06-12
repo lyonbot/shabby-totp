@@ -558,6 +558,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
+  // ── Base URL (works behind a subpath reverse-proxy) ─
+  const BASE = new URL('.', location.href).href.replace(/\/$/, '');
+
   // ── Refs ────────────────────────────────────────
   const apiKeyInput = document.getElementById('apiKey');
   const keyDot      = document.getElementById('keyDot');
@@ -718,7 +721,7 @@
     hideResult();
 
     try {
-      const res = await fetch(`/access/${encodeURIComponent(appId)}`, {
+      const res = await fetch(`${BASE}/access/${encodeURIComponent(appId)}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -781,7 +784,7 @@
     getBtn.textContent = '…';
 
     try {
-      const res  = await fetch(`/access/${encodeURIComponent(appId)}`, {
+      const res  = await fetch(`${BASE}/access/${encodeURIComponent(appId)}`, {
         headers: { 'x-api-key': apiKey },
       });
       const data = await res.json();
@@ -892,7 +895,7 @@
   function renderSnippet() {
     const appId  = snipAppId.value.trim();
     const apiKey = apiKeyInput.value.trim();
-    const origin = location.origin;
+    const origin = BASE;
     snippetOut.innerHTML = GENERATORS[currentLang](appId, apiKey, origin);
   }
 
