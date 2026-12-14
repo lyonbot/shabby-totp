@@ -37,7 +37,7 @@ router.get('/access/:appId', (req, res) => {
 
   let code: string;
   try {
-    code = generateTotp(app.secret);
+    code = generateTotp(normalizeSecret(app.secret)); // tolerate hand-edited secrets with spaces
   } catch (err) {
     res.status(500).json({ error: `App "${appId}" has an unusable secret: ${(err as Error).message}` });
     return;
