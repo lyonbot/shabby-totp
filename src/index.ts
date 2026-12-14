@@ -1,5 +1,6 @@
-import express from 'express';
+import express, { ErrorRequestHandler } from 'express';
 import fs from 'fs';
+import path from 'path';
 import { router } from './routes';
 import { loadConfig } from './config';
 import { logger } from './logger';
@@ -17,8 +18,17 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static('public'));
+app.use(express.static(path.resolve(__dirname, '../public')));
 app.use(router);
+
+// Always answer with JSON, also for malformed bodies and unexpected errors
+const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+  const status = Number(err?.status || err?.statusCode) || 500;
+  if (status >= 500) logger.error(err, 'request failed');
+  if (res.headersSent) return;
+  res.status(status).json({ error: status >= 500 ? 'Internal server error' : err.message || 'Bad request' });
+};
+app.use(errorHandler);
 
 try {
   const config = loadConfig();
