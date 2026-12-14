@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>shabby-totp</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0e0e0e">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -91,6 +95,13 @@
       margin-bottom: 28px;
     }
     h1 span { color: var(--accent); }
+    h1 a {
+      float: right;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+    }
+    h1 a:hover { text-decoration: underline; }
 
     /* ── QR paste zone ────────────────────────────── */
     .qr-zone {
@@ -444,7 +455,7 @@
 </div>
 
 <div class="main">
-  <h1>shabby-totp <span>/</span> add app</h1>
+  <h1>shabby-totp <span>/</span> add app <a href="codes.html">my codes →</a></h1>
 
   <!-- QR paste zone -->
   <div class="qr-zone" id="qrZone">
@@ -559,6 +570,24 @@
   const resultInner = document.getElementById('resultInner');
   const resultLabel = document.getElementById('resultLabel');
   const resultErrMsg= document.getElementById('resultErrMsg');
+
+  // ── Fetch helper: parse JSON, turn errors into readable messages ──
+  async function readJson(res) {
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
+    if (!data) throw new Error('bad response from server');
+    return data;
+  }
+
+  // ── "My codes" collection (shared with codes.html) ──
+  function saveToMyCodes(appId) {
+    let ids = [];
+    try { ids = JSON.parse(localStorage.getItem('shabby-totp-apps')) || []; } catch {}
+    if (!Array.isArray(ids)) ids = [];
+    if (!ids.includes(appId)) ids.push(appId);
+    localStorage.setItem('shabby-totp-apps', JSON.stringify(ids));
+  }
 
   // ── Persist API key ─────────────────────────────
   const LS_KEY = 'shabby-totp-apikey';
@@ -690,7 +719,7 @@
     e.preventDefault();
     const apiKey = apiKeyInput.value.trim();
     const appId  = appIdInput.value.trim();
-    const secret = secretInput.value.trim();
+    const secret = secretInput.value.replace(/\s+/g, '');
     const desc   = descInput.value.trim();
 
     if (!apiKey) {
@@ -711,8 +740,8 @@
         },
         body: JSON.stringify({ secret, desc: desc || appId }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const data = await readJson(res);
+      saveToMyCodes(appId);
       // fill appId into Get Code + Snippet, then fetch live code
       getAppIdInput.value = appId;
       snipAppId.value = appId;
@@ -730,8 +759,6 @@
   function showResult(type, data) {
     result.classList.add('show');
     resultInner.className = `result-inner ${type}`;
-    resultCode.textContent = '';
-    resultMeta.textContent = '';
     resultErrMsg.textContent = '';
     resultLabel.textContent = 'error';
     resultErrMsg.textContent = typeof data === 'string' ? data : JSON.stringify(data);
@@ -766,8 +793,7 @@
       const res  = await fetch(`${BASE}/access/${encodeURIComponent(appId)}`, {
         headers: { 'x-api-key': apiKey },
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const data = await readJson(res);
 
       showCode(data.code, data.expiresIn);
       // auto-refresh when the period rolls over
@@ -905,6 +931,8 @@
   });
 
   renderSnippet();
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
